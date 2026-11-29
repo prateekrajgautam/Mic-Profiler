@@ -1,9 +1,12 @@
-# Mic Profiler
+# 🎙️ Mic Profiler
 
 **Measure your microphone. Get a corrective EQ. Fix your recordings.**
 
 Mic Profiler plays a known test signal (all 88 piano keys, chords, scales, optional sweep), analyses what your microphone recorded, and produces a **mic profile** plus a **corrective EQ** you can load into Audacity, Equalizer APO, your DAW or any convolution/VST host. Later, upload any recording from the same mic and it will apply the correction and normalise the loudness for you.
 
+[![Release](https://img.shields.io/github/v/release/OWNER/mic-profiler?include_prereleases)](https://github.com/OWNER/mic-profiler/releases)
+[![Docker](https://img.shields.io/badge/ghcr.io-mic--profiler-blue)](https://github.com/OWNER/mic-profiler/pkgs/container/mic-profiler)
+[![License](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
 
 > **Status:** early development (v0.1 scaffold). See [`PRD.md`](PRD.md) and [`DESIGN.md`](DESIGN.md) for the full plan.
 
@@ -87,6 +90,8 @@ uvicorn app.main:app --reload --port 8000
 cd web
 npm install
 npm run dev          # http://localhost:5173, proxies /api to :8000
+npm test             # vitest unit tests
+npm run lint         # oxlint
 ```
 
 ## Typical workflow
@@ -124,7 +129,7 @@ make setup                      # creates backend/.venv and installs requirement
 make lint
 make test                       # same as: cd backend && .venv/bin/pytest -q
 
-# Frontend (once web/ exists): lint, tests, production build
+# Frontend: lint, tests, production build
 make web-test
 
 # Test the container the way production runs it (read-only fs, no capabilities)
@@ -276,7 +281,7 @@ git push origin v0.1.0
 ```
 mic-profiler/
 ├── backend/        # FastAPI app (app/) and pure DSP library (core/)
-├── web/            # React + TypeScript frontend
+├── web/            # React + TypeScript (Vite) frontend: 5-step wizard UI
 ├── desktop/        # Electron shell
 ├── docker/         # Dockerfile
 ├── deploy/         # Caddy reverse-proxy config
@@ -306,7 +311,7 @@ Contributions are welcome. Please read [`AGENTS.md`](AGENTS.md) for conventions 
 ```bash
 # Before opening a PR
 make lint && make test      # DSP changes need a synthetic ground-truth test
-make web-test               # once the frontend exists
+make web-test
 ```
 
 - DSP changes must include a test that recovers a known EQ within 0.5 dB.
@@ -316,4 +321,6 @@ make web-test               # once the frontend exists
 
 Uploaded audio is deleted after analysis unless you opt to keep it. Profiles contain measurements only, never audio. The desktop app runs entirely on your machine.
 
+## License
 
+TBD. Add a `LICENSE` file before publishing.

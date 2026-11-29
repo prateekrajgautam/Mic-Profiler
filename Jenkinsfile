@@ -84,7 +84,7 @@ pipeline {
       when { expression { fileExists('web/package.json') } }
       agent {
         docker {
-          image 'node:22-alpine'
+          image 'node:22-slim'
           args '-e HOME=/tmp'
           reuseNode true
         }

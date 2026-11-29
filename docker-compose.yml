@@ -4,7 +4,7 @@ name: mic-profiler
 
 services:
   micprofiler:
-    image: ghcr.io/OWNER/mic-profiler:${TAG:-latest}   # replace OWNER with your GitHub user/org
+    image: ${IMAGE:-OWNER/mic-profiler}:${TAG:-latest}   # Docker Hub by default; set IMAGE in .env
     build:
       context: .
       dockerfile: docker/Dockerfile

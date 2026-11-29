@@ -87,6 +87,8 @@ mic-profiler/
 │   ├── tests/
 │   └── requirements.txt
 ├── web/                # React + TS (Vite)
+│   └── src/            # api/ (typed client) · lib/ (recorder, wav, EQ preview) ·
+│                       # components/ (chart, controls) · pages/ (5 wizard steps)
 ├── docker/Dockerfile   # multi-stage: node build → python runtime
 ├── docker-compose.yml  # app + optional Caddy (profile: proxy)
 ├── deploy/Caddyfile
@@ -145,9 +147,8 @@ pytest tests/                      # synthetic virtual-mic round trip must pass
 
 ### Stage 1 — Web app (local dev)
 ```bash
-# Frontend scaffold (once)
-npm create vite@latest web -- --template react-ts
-cd web && npm install && npm install d3 && cd ..
+# Frontend already scaffolded in web/ (Vite + React + TypeScript, vitest, oxlint)
+(cd web && npm install)
 
 # Run both servers with hot reload
 (cd backend && uvicorn app.main:app --reload --port 8000) &
@@ -197,6 +198,14 @@ npm run dist                       # electron-builder -> desktop/electron/releas
 #  - macOS: Developer ID signing + notarisation (secrets: APPLE_ID, APPLE_TEAM_ID, CSC_LINK ...)
 #  - Windows: code-signing certificate (SmartScreen reputation)
 #  - Auto-update: electron-updater pointing at GitHub Releases
+```
+
+### Stage 4b — Jenkins pipeline (Docker Hub)
+```bash
+# Jenkinsfile: Version -> lint+tests -> (frontend) -> build -> smoke test -> push -> optional deploy
+# Credentials: dockerhub-credentials (user + access token), deploy-ssh-key (optional)
+# Tags: main -> :<branch>-<sha> + :latest;  v1.2.3 -> :1.2.3 + :latest;  other branches: no push
+# Multi-arch via buildx needs QEMU/binfmt installed once on the agent (see README -> CI/CD)
 ```
 
 ### Stage 5 — Optional later
