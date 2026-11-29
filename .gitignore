@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Node
+node_modules/
+web/dist/
+# Build output
+dist-sidecar/
+build-sidecar/
+desktop/electron/release/
+# Local data / config
+data/
+.env

@@ -7,9 +7,11 @@ cd "$(dirname "$0")/.."
 
 [ -d web/dist ] || { echo "web/dist missing: build the frontend first" >&2; exit 1; }
 
-# PyInstaller --add-data separator: ';' on Windows, ':' elsewhere
+# PyInstaller --add-data separator: ';' on Windows, ':' elsewhere.
+# Use an absolute source path: relative paths resolve against --specpath, not the cwd.
 SEP=":"
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";" ;; esac
+ROOT="$(pwd)"
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SEP=";"; ROOT="$(pwd -W)" ;; esac
 
 python -m pip install --upgrade pip pyinstaller -r backend/requirements.txt
 
@@ -21,8 +23,9 @@ pyinstaller backend/app/server.py \
   --distpath dist-sidecar \
   --workpath build-sidecar \
   --specpath build-sidecar \
-  --add-data "web/dist${SEP}static" \
-  --collect-all soundfile \
+  --add-data "${ROOT}/web/dist${SEP}static" \
+  --hidden-import soundfile \
+  --collect-all _soundfile_data \
   --collect-submodules scipy \
   --collect-submodules uvicorn \
   --hidden-import app.main

@@ -157,18 +157,134 @@ docker compose up -d --build            # or: make run-api  +  make run-web
 
 ## Build
 
+### Docker image
+
 ```bash
-# --- Docker image (single arch, local) ---
+# Single-arch, local (also what `docker compose up --build` does)
 make docker-build IMAGE=yourname/mic-profiler TAG=0.1.0
 
-# --- Docker image (multi-arch amd64 + arm64, pushed) ---
+# Multi-arch (amd64 + arm64) and push to Docker Hub
 docker login
 make docker-push IMAGE=yourname/mic-profiler TAG=0.1.0
 
-# --- Desktop app (run on each target OS; PyInstaller does not cross-compile) ---
-(cd web && npm ci && npm run build)       # 1. frontend
-make sidecar                              # 2. frozen Python server + smoke test
-make desktop                              # 3. installer in desktop/electron/release/
+# If a build fails oddly, rebuild without cache
+docker compose build --no-cache
+```
+
+### Desktop app (Windows, macOS, Linux)
+
+The desktop app is an **Electron** window that starts a bundled copy of the Python server on a random local port (`127.0.0.1`) and opens the web UI. End users do **not** need Docker, Python or Node.
+
+```
+Electron window ──► frozen Python server (PyInstaller, includes the web UI + DSP libs)
+```
+
+**Important:** each OS must be built on that OS (PyInstaller cannot cross-compile). Use a Windows machine/VM for the Windows installer, a Mac for the macOS `.dmg`, and Linux for AppImage/`.deb`. The easiest way to get all three is CI (see [CI/CD](#cicd)).
+
+#### 1. Prerequisites (on the build machine)
+
+```bash
+# All platforms
+#   Node.js 22+, npm 10+
+#   Python 3.11 or 3.12 (64-bit) with pip and venv
+#   git, curl, bash
+
+# Windows: run the steps below in "Git Bash" (installed with Git for Windows).
+#   Python from python.org (tick "Add to PATH"), Node from nodejs.org.
+
+# macOS: Xcode command line tools
+xcode-select --install
+
+# Debian/Ubuntu: tools for the .deb/AppImage targets and the Electron runtime
+sudo apt-get install -y python3-venv curl libfuse2 fakeroot dpkg
+
+# NixOS: PyInstaller/AppImage output built inside the Nix store can embed Nix paths
+#   and will not run on other distros. Build the Linux package in CI, an Ubuntu VM,
+#   or an Ubuntu container instead.
+```
+
+#### 2. Build, step by step
+
+```bash
+# Run from the repository root
+
+# 2a. Build the web UI  ->  web/dist/
+(cd web && npm ci && npm run build)
+
+# 2b. Freeze the Python server  ->  dist-sidecar/micprofiler-server/
+#     Use a virtualenv so only the needed packages are bundled.
+python3 -m venv .venv && source .venv/bin/activate      # Windows Git Bash: source .venv/Scripts/activate
+bash scripts/build-sidecar.sh
+#     The script installs PyInstaller + backend deps, freezes the server, then starts it
+#     and checks /api/health. It must end with "sidecar OK". Expect ~200 MB and 1-3 minutes.
+
+# 2c. Package the desktop app  ->  desktop/electron/release/
+cd desktop/electron
+npm install
+npm run dist                    # builds the installers for the OS you are on
+cd ../..
+```
+
+Shortcut with `make`: `make sidecar && make desktop` (after step 2a).
+
+#### 3. What you get
+
+| Build OS | Output in `desktop/electron/release/` |
+|----------|---------------------------------------|
+| Windows | `Mic Profiler Setup <version>.exe` (installer) and a portable `.exe` |
+| macOS | `Mic Profiler-<version>-arm64.dmg` and `-x64.dmg` (see note below) |
+| Linux | `Mic Profiler-<version>.AppImage` and `mic-profiler-desktop_<version>_amd64.deb` |
+
+```bash
+# Faster loop while developing: package an unpacked app only (no installer)
+cd desktop/electron && npx electron-builder --dir
+
+# Run the desktop shell directly, without packaging (needs dist-sidecar/ from step 2b)
+cd desktop/electron && npm install && npm start
+```
+
+macOS note: PyInstaller output is for the CPU of the machine that built it. An Apple Silicon Mac produces an arm64 server, so the `x64` dmg only works if you also build on an Intel Mac (CI does both). To build only one architecture locally, run `npx electron-builder --mac --arm64` (or `--x64`).
+
+#### 4. Test the installer (clean machine or VM)
+
+```bash
+# 1. Install it, launch "Mic Profiler": the window should open within a few seconds
+# 2. Header badge shows "API online"
+# 3. Allow microphone access when asked (macOS: System Settings -> Privacy -> Microphone)
+# 4. Record a short take, or use "Explore with demo data"
+# 5. Quit the app and confirm the background server stopped (no leftover micprofiler-server process)
+# App data (profiles, settings) lives in the OS user-data folder:
+#   Windows %APPDATA%/Mic Profiler   macOS ~/Library/Application Support/Mic Profiler   Linux ~/.config/Mic Profiler
+```
+
+#### 5. Before sharing publicly
+
+```bash
+# Replace placeholders in desktop/electron/package.json: author email, homepage, appId.
+# Add an app icon: desktop/electron/build/icon.png (512x512 or larger); electron-builder converts it.
+# Windows: sign the .exe with a code-signing certificate, or SmartScreen will warn users.
+# macOS: sign + notarise (Apple Developer account), or Gatekeeper will block the app.
+#   Set CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
+# Auto-update (optional): add electron-updater pointing at your GitHub Releases.
+```
+
+#### Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| `web/dist missing` | Run step 2a first |
+| `sidecar failed health check` | Run `dist-sidecar/micprofiler-server/micprofiler-server --port 8000` and read the error; usually a missing hidden import (add `--hidden-import <module>` in `scripts/build-sidecar.sh`) |
+| App window opens blank or "Server did not start" | The packaged `server/` folder is missing: rerun steps 2b and 2c in order |
+| Microphone not detected | Check OS privacy settings; the app only grants the mic to its own local origin |
+| Very large installer | Expected (numpy + scipy + Chromium). Use the `--onedir` build as configured; do not switch to `--onefile` (slow startup) |
+| `npm ci` complains about the lockfile | Delete `node_modules`, run `npm install` once, commit the updated `package-lock.json` |
+
+#### Build all three in CI
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+# .github/workflows/release.yml builds Linux, Windows, macOS arm64 and macOS Intel installers
+# and attaches them to a draft GitHub Release (verify the runner labels in the workflow first).
 ```
 
 ## Deploy
