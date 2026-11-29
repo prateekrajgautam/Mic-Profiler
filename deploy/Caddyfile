@@ -1,0 +1,13 @@
+# Public domain  -> automatic Let's Encrypt certificate
+# "localhost"    -> Caddy's local CA (browser will warn until the CA is trusted)
+{$MICPROFILER_DOMAIN:localhost} {
+	encode zstd gzip
+	request_body {
+		max_size 520MB
+	}
+	reverse_proxy micprofiler:8000
+	# Optional basic auth if exposed beyond a trusted LAN:
+	# basicauth {
+	#     admin <bcrypt-hash from: caddy hash-password>
+	# }
+}

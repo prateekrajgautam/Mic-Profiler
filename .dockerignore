@@ -1,0 +1,10 @@
+.git
+.github
+.venv
+**/__pycache__
+**/node_modules
+web/dist
+desktop
+dist-sidecar
+*.md
+.env
